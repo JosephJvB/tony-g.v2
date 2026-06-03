@@ -405,9 +405,13 @@ Also I want to update the generate confidence prompt
 
 Also I want to save an AppVersion to each row on each table for reference
 
-
 SOFT PLAY are failing the confidence cos they used to be called Slaves. I could fix it. But maybe that's their fault in the first place lol.
 
 Youtube search failed to find King Gizzard Digital Black. Maybe cos queryArtist wasn't King Gizzard & the Lizard Wizard - also that would drop the confidence score a lot.
 
 =AND($G1<>"",VALUE($G1)<50)
+
+I prolly should have used / reimplemented this https://github.com/sigma67/ytmusicapi
+to handle adding multiple playlist items
+Not an issue now since job is done and quota is large
+And no guarantees that it actually improves quota usage but yolo ay
