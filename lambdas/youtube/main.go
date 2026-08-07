@@ -200,6 +200,9 @@ func handleLambdaEvent(evt Evt) {
 		}
 		cis = append(cis, ci)
 	}
+	// it's a bit strange that I generate scores and filter tracks
+	// even if that track was found by id rather than by search
+	// I mainly built this bit to handle bad search results
 	scores := gem.GenerateConfidenceScores(cis)
 
 	fmt.Printf("Generated %d confidence scores\n", len(scores))
