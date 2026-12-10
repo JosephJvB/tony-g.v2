@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"google.golang.org/genai"
@@ -226,12 +227,10 @@ func (c *GeminiClient) ParseYoutubeDescription(description string) []ParsedTrack
 					Properties: map[string]*genai.Schema{
 						"title":  {Type: genai.TypeString},
 						"artist": {Type: genai.TypeString},
-						"url":    {Type: genai.TypeString},
+						"url":    {Type: genai.TypeString, Nullable: genai.Ptr(true)},
 					},
-					// haven't tried this
-					// idk if I need it
-					// But Conall is using this property: https://github.com/schwart/Pull-Request-Writer/blob/master/gemini.go
-					// Required: []string{"title", "artist"},
+					// docs recommend required + nullable over optional fields
+					Required: []string{"title", "artist", "url"},
 				},
 			},
 		},
@@ -252,5 +251,15 @@ func (c *GeminiClient) ParseYoutubeDescription(description string) []ParsedTrack
 		log.Fatalf("ParseYoutubeDescription: Failed to parse response JSON")
 	}
 
-	return parsedTracks
+	// schema can't enforce non-empty strings
+	tracks := []ParsedTrack{}
+	for _, t := range parsedTracks {
+		if strings.TrimSpace(t.Title) == "" || strings.TrimSpace(t.Artist) == "" {
+			fmt.Printf("Skipping parsed track with blank title or artist: %+v\n", t)
+			continue
+		}
+		tracks = append(tracks, t)
+	}
+
+	return tracks
 }

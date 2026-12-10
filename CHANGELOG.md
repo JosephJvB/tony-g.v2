@@ -37,3 +37,4 @@
 - fail the run when a google sheets write fails
 - skip unfound tracks when adding to playlists
 - cap gemini 429 retries at 3 attempts
+- require title, artist and url in gemini track schema and skip blank tracks
