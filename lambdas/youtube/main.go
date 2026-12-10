@@ -213,7 +213,7 @@ func handleLambdaEvent(evt Evt) {
 		nextTrackRows[i].Confidence = strconv.Itoa(score)
 
 		// only add songs with decent confidence
-		if score >= 20 {
+		if score >= 20 && nextTrackRows[i].FoundVideoId != "" {
 			t := nextTrackRows[i]
 			toAddByYear[t.Playlist] = append(toAddByYear[t.Playlist], t.FoundVideoId)
 		}
