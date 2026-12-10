@@ -30,3 +30,10 @@
 
 - update gemini confidence prompt
 - add AppVersion to google sheets
+
+### v3.0.2
+
+- stop appending blank rows to google sheets
+- fail the run when a google sheets write fails
+- skip unfound tracks when adding to playlists
+- cap gemini 429 retries at 3 attempts
