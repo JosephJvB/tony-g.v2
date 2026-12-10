@@ -38,3 +38,4 @@
 - skip unfound tracks when adding to playlists
 - cap gemini 429 retries at 3 attempts
 - require title, artist and url in gemini track schema and skip blank tracks
+- batch youtube video lookups, up to 50 ids per request

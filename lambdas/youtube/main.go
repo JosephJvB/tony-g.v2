@@ -149,27 +149,31 @@ func handleLambdaEvent(evt Evt) {
 		return
 	}
 
+	// videos.list costs 1 quota unit per request vs 100 for search
+	linkIds := []string{}
+	for _, t := range nextTrackRows {
+		id := youtube.GetYoutubeVideoID(t.Link)
+		if id != "" && !slices.Contains(linkIds, id) {
+			linkIds = append(linkIds, id)
+		}
+	}
+	linkedVideos := map[string]youtube.VideoResource{}
+	for _, v := range yt.GetVideosById(linkIds) {
+		linkedVideos[v.Id] = v
+	}
+	fmt.Printf("Found %d / %d linked videos\n", len(linkedVideos), len(linkIds))
+
 	totalFound := 0
 	for i, t := range nextTrackRows {
 		fmt.Printf("finding track %d/%d\r", i+1, len(nextTrackRows))
 
-		idFromLink := youtube.GetYoutubeVideoID(t.Link)
-		if idFromLink != "" {
-			// solving issue where idFromLink was for a private video
-			// TODO: batch ids. Idk about size limit.
-			// however this request is really cheap
-			// quota + 1, where as search is like 100
-			// so even if not batched, this is still a large improvement
-			res := yt.GetVideosById([]string{
-				idFromLink,
-			})
-			if len(res) > 0 {
-				nextTrackRows[i].FoundVideoId = idFromLink
-				nextTrackRows[i].FoundVideoTitle = html.UnescapeString(res[0].Snippet.Title)
-				nextTrackRows[i].FoundChannelTitle = html.UnescapeString(res[0].Snippet.ChannelTitle)
-				totalFound++
-				continue
-			}
+		// missing when the linked video is private or deleted
+		if v, ok := linkedVideos[youtube.GetYoutubeVideoID(t.Link)]; ok {
+			nextTrackRows[i].FoundVideoId = v.Id
+			nextTrackRows[i].FoundVideoTitle = html.UnescapeString(v.Snippet.Title)
+			nextTrackRows[i].FoundChannelTitle = html.UnescapeString(v.Snippet.ChannelTitle)
+			totalFound++
+			continue
 		}
 
 		res := yt.FindTrack(youtube.FindTrackInput{
