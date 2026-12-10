@@ -80,7 +80,7 @@ func (gs *GoogleSheetsClient) GetTonysVideos() []TonyVideoRow {
 
 func (gs *GoogleSheetsClient) AddTonysVideos(nextRows []TonyVideoRow) {
 	// sheets.ValueRange.Values needs interfaces
-	rows := make([][]interface{}, len(nextRows))
+	rows := make([][]interface{}, 0, len(nextRows))
 	for _, t := range nextRows {
 		r := TonyVideoToRow(t)
 
@@ -105,7 +105,7 @@ func (gs *GoogleSheetsClient) GetFoundTracks() []FoundTrackRow {
 
 func (gs *GoogleSheetsClient) AddFoundTracks(nextRows []FoundTrackRow) {
 	// sheets.ValueRange.Values needs interfaces
-	rows := make([][]interface{}, len(nextRows))
+	rows := make([][]interface{}, 0, len(nextRows))
 	for _, t := range nextRows {
 		r := FoundTrackToRow(t)
 
@@ -149,7 +149,10 @@ func (gs *GoogleSheetsClient) appendRows(cfg SheetConfig, rows [][]interface{}) 
 	// I guess it's "Append" method after all
 	req.InsertDataOption("INSERT_ROWS")
 
-	req.Do()
+	_, err := req.Do()
+	if err != nil {
+		log.Fatal(err)
+	}
 }
 
 func (gs *GoogleSheetsClient) updateValues(cfg SheetConfig, cellRange string, values [][]interface{}) {
@@ -166,5 +169,8 @@ func (gs *GoogleSheetsClient) updateValues(cfg SheetConfig, cellRange string, va
 		&valueRange,
 	)
 	req.ValueInputOption("RAW")
-	req.Do()
+	_, err := req.Do()
+	if err != nil {
+		log.Fatal(err)
+	}
 }

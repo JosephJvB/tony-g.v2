@@ -3,8 +3,10 @@ package gemini
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"strings"
 	"time"
 
@@ -50,6 +52,31 @@ func NewClient(apiKey string) GeminiClient {
 
 // maybe too conservative.
 const MAX_CONFIDENCE_INPUTS = 20
+
+const MAX_ATTEMPTS = 3
+
+func (c *GeminiClient) generateContent(input string, config *genai.GenerateContentConfig) *genai.GenerateContentResponse {
+	for attempt := 1; ; attempt++ {
+		result, err := c.client.Models.GenerateContent(
+			c.ctx,
+			GEMINI_MODEL,
+			genai.Text(input),
+			config,
+		)
+		if err == nil {
+			return result
+		}
+
+		var apiErr genai.APIError
+		if errors.As(err, &apiErr) && apiErr.Code == http.StatusTooManyRequests && attempt < MAX_ATTEMPTS {
+			fmt.Printf("Gemini quota exceeded, attempt %d/%d, 10 sec timeout\n", attempt, MAX_ATTEMPTS)
+			time.Sleep(time.Second * 10)
+			continue
+		}
+
+		log.Fatal(err)
+	}
+}
 
 func (c *GeminiClient) GenerateConfidenceScores(inputs []ConfidenceScoreInput) []int {
 	allScores := []int{}
@@ -136,10 +163,8 @@ where each item is your confidence score relating to the corresponding input ite
 	// 	panic(err)
 	// }
 
-	result, err := c.client.Models.GenerateContent(
-		c.ctx,
-		GEMINI_MODEL,
-		genai.Text(input),
+	result := c.generateContent(
+		input,
 		&genai.GenerateContentConfig{
 			ResponseMIMEType: "application/json",
 			ResponseSchema: &genai.Schema{
@@ -150,23 +175,6 @@ where each item is your confidence score relating to the corresponding input ite
 			},
 		},
 	)
-
-	if err != nil {
-		errStr := err.Error()
-		// I think this was wifi cutting out. Rm for now
-		// if strings.HasPrefix(errStr, "Error 503, Message: The service is currently unavailable") {
-		// 	fmt.Println("Gemini 503 error, 10 sec timeout")
-		// 	time.Sleep(time.Second * 10)
-		// 	return c.GenerateConfidenceScores(inputs)
-		// }
-		if strings.HasPrefix(errStr, "Error 429, Message: You exceeded your current quota") {
-			fmt.Println("Gemini Quota Exceeded, 10 sec timeout")
-			time.Sleep(time.Second * 10)
-			return c.GenerateConfidenceScores(inputs)
-		}
-
-		log.Fatal(err)
-	}
 
 	scores := []int{}
 	err = json.Unmarshal([]byte(result.Text()), &scores)
@@ -204,10 +212,8 @@ func (c *GeminiClient) ParseYoutubeDescription(description string) []ParsedTrack
 	input += description
 
 	start := time.Now()
-	result, err := c.client.Models.GenerateContent(
-		c.ctx,
-		GEMINI_MODEL,
-		genai.Text(input),
+	result := c.generateContent(
+		input,
 		&genai.GenerateContentConfig{
 			// Tools: []*genai.Tool{
 			// 	{GoogleSearch: &genai.GoogleSearch{}},
@@ -221,12 +227,10 @@ func (c *GeminiClient) ParseYoutubeDescription(description string) []ParsedTrack
 					Properties: map[string]*genai.Schema{
 						"title":  {Type: genai.TypeString},
 						"artist": {Type: genai.TypeString},
-						"url":    {Type: genai.TypeString},
+						"url":    {Type: genai.TypeString, Nullable: genai.Ptr(true)},
 					},
-					// haven't tried this
-					// idk if I need it
-					// But Conall is using this property: https://github.com/schwart/Pull-Request-Writer/blob/master/gemini.go
-					// Required: []string{"title", "artist"},
+					// docs recommend required + nullable over optional fields
+					Required: []string{"title", "artist", "url"},
 				},
 			},
 		},
@@ -238,30 +242,24 @@ func (c *GeminiClient) ParseYoutubeDescription(description string) []ParsedTrack
 	// 200 requests per day
 	// https://console.cloud.google.com/iam-admin/quotas?authuser=1&inv=1&invt=AbxR6Q&project=tnd-best-tracks&pageState=(%22allQuotasTable%22:(%22f%22:%22%255B%255D%22))
 	// even tho the docs say I should be allowed 1500 per day, my cloud console quota is 1000
-	if err != nil {
-		errStr := err.Error()
-		// I think this was wifi cutting out. Rm for now
-		// if strings.HasPrefix(errStr, "Error 503, Message: The service is currently unavailable") {
-		// 	fmt.Println("Gemini 503 error, 10 sec timeout")
-		// 	time.Sleep(time.Second * 10)
-		// 	return c.ParseYoutubeDescription(description)
-		// }
-		if strings.HasPrefix(errStr, "Error 429, Message: You exceeded your current quota") {
-			fmt.Println("Gemini Quota Exceeded, 10 sec timeout")
-			time.Sleep(time.Second * 10)
-			return c.ParseYoutubeDescription(description)
-		}
-
-		log.Fatal(err)
-	}
 	elapsed := time.Since(start)
 	fmt.Printf("Gemini parsed Youtube description in %ssec\n", elapsed)
 
 	parsedTracks := []ParsedTrack{}
-	err = json.Unmarshal([]byte(result.Text()), &parsedTracks)
+	err := json.Unmarshal([]byte(result.Text()), &parsedTracks)
 	if err != nil {
 		log.Fatalf("ParseYoutubeDescription: Failed to parse response JSON")
 	}
 
-	return parsedTracks
+	// schema can't enforce non-empty strings
+	tracks := []ParsedTrack{}
+	for _, t := range parsedTracks {
+		if strings.TrimSpace(t.Title) == "" || strings.TrimSpace(t.Artist) == "" {
+			fmt.Printf("Skipping parsed track with blank title or artist: %+v\n", t)
+			continue
+		}
+		tracks = append(tracks, t)
+	}
+
+	return tracks
 }

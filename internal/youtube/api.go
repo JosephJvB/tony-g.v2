@@ -399,15 +399,27 @@ func (yt *YoutubeClient) FindTrack(t FindTrackInput) []SearchResult {
 	return results
 }
 
+// https://developers.google.com/youtube/v3/docs/videos/list
+const MAX_IDS_PER_VIDEOS_REQUEST = 50
+
+// Inaccessible or invalid IDs are omitted from the result.
 func (yt *YoutubeClient) GetVideosById(videoIds []string) []VideoResource {
+	videos := []VideoResource{}
+	for i := 0; i < len(videoIds); i += MAX_IDS_PER_VIDEOS_REQUEST {
+		end := min(i+MAX_IDS_PER_VIDEOS_REQUEST, len(videoIds))
+		videos = append(videos, yt.getVideosById(videoIds[i:end])...)
+	}
+
+	return videos
+}
+
+func (yt *YoutubeClient) getVideosById(videoIds []string) []VideoResource {
 	apiUrl := BaseUrl + "/videos"
 
 	queryPart := url.Values{}
 	queryPart.Set("part", "id,status,snippet")
 	queryPart.Set("key", yt.apiKey)
-	for _, id := range videoIds {
-		queryPart.Add("id", id)
-	}
+	queryPart.Set("id", strings.Join(videoIds, ","))
 
 	apiUrl += "?" + queryPart.Encode()
 
@@ -415,6 +427,7 @@ func (yt *YoutubeClient) GetVideosById(videoIds []string) []VideoResource {
 	if err != nil {
 		panic(err)
 	}
+	defer resp.Body.Close()
 
 	if resp.StatusCode > 299 {
 		b := new(strings.Builder)
