@@ -149,7 +149,10 @@ func (gs *GoogleSheetsClient) appendRows(cfg SheetConfig, rows [][]interface{}) 
 	// I guess it's "Append" method after all
 	req.InsertDataOption("INSERT_ROWS")
 
-	req.Do()
+	_, err := req.Do()
+	if err != nil {
+		log.Fatal(err)
+	}
 }
 
 func (gs *GoogleSheetsClient) updateValues(cfg SheetConfig, cellRange string, values [][]interface{}) {
@@ -166,5 +169,8 @@ func (gs *GoogleSheetsClient) updateValues(cfg SheetConfig, cellRange string, va
 		&valueRange,
 	)
 	req.ValueInputOption("RAW")
-	req.Do()
+	_, err := req.Do()
+	if err != nil {
+		log.Fatal(err)
+	}
 }
