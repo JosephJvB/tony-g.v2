@@ -80,7 +80,7 @@ func (gs *GoogleSheetsClient) GetTonysVideos() []TonyVideoRow {
 
 func (gs *GoogleSheetsClient) AddTonysVideos(nextRows []TonyVideoRow) {
 	// sheets.ValueRange.Values needs interfaces
-	rows := make([][]interface{}, len(nextRows))
+	rows := make([][]interface{}, 0, len(nextRows))
 	for _, t := range nextRows {
 		r := TonyVideoToRow(t)
 
@@ -105,7 +105,7 @@ func (gs *GoogleSheetsClient) GetFoundTracks() []FoundTrackRow {
 
 func (gs *GoogleSheetsClient) AddFoundTracks(nextRows []FoundTrackRow) {
 	// sheets.ValueRange.Values needs interfaces
-	rows := make([][]interface{}, len(nextRows))
+	rows := make([][]interface{}, 0, len(nextRows))
 	for _, t := range nextRows {
 		r := FoundTrackToRow(t)
 
